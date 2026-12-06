@@ -33,3 +33,6 @@ build/
 ecosystem.config.js
 playwright-report/
 test-results/
+
+# Impeccable OS-specific binary (downloaded on first run by launcher)
+.agents/skills/impeccable/scripts/bin/

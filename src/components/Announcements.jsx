@@ -1,6 +1,11 @@
-import React, { useState, useEffect, useCallback } from "react";
+import React, { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import ReactMarkdown from "react-markdown";
-import { FaArrowLeft, FaArrowRight } from "react-icons/fa";
+import {
+  FaChevronLeft,
+  FaChevronRight,
+  FaChevronDown,
+  FaListUl,
+} from "react-icons/fa";
 import { useIntersectionObserver } from "../hooks/useIntersectionObserver";
 import { useMediaQuery } from "../hooks/useMediaQuery";
 import Lightbox from "yet-another-react-lightbox";
@@ -9,74 +14,174 @@ import "yet-another-react-lightbox/styles.css";
 import "yet-another-react-lightbox/plugins/captions.css";
 import AnnouncementImageGrid from "./AnnouncementImageGrid";
 import "./Announcements.css";
-import WhatsApp from "./WhatsApp";
 
 const API_URL = import.meta.env.VITE_STRAPI_API_URL || "http://localhost:1337";
 
 const convertBlocksToMarkdown = (blocks) => {
-  if (!blocks) return "";
+  if (!Array.isArray(blocks)) return "";
   return blocks
-    .map((block) => block.children.map((child) => child.text).join(""))
+    .map((block) =>
+      Array.isArray(block?.children)
+        ? block.children.map((child) => child?.text || "").join("")
+        : ""
+    )
     .join("\n\n");
 };
 
 function getFullUrl(img) {
   return img?.attributes?.url || img?.url || null;
 }
+
 function getCaption(img) {
   return img?.attributes?.caption || img?.caption || undefined;
 }
 
+function getAnnouncementImages(announcement) {
+  const raw = announcement?.images?.data || announcement?.images || [];
+  return Array.isArray(raw) ? raw : [];
+}
+
+function parsePublishedDate(publishedAt) {
+  if (!publishedAt) return null;
+  const date = new Date(publishedAt);
+  return Number.isNaN(date.getTime()) ? null : date;
+}
+
 const TEXT = {
   title: "Announcements",
+  fallbackTitle: "Masjid Announcement",
   noDate: "No Date",
-  previous: "Previous",
-  pagePrefix: "Page",
-  pageOf: "of",
-  next: "Next",
-  noAnnouncements: "There are no new announcements at this time."
+  noAnnouncements: "There are no new announcements at this time.",
+  indexHeading: "All Announcements",
+  indexAriaLabel: "Announcements index",
+  selectorPrefix: "All Announcements",
+  selectorOf: "of",
+  previousAnnouncementAria: "Previous announcement",
+  nextAnnouncementAria: "Next announcement",
+  drawerAriaLabel: "Browse all announcements",
+  closeDrawerAria: "Close announcements drawer",
 };
 
-function Announcements() {
-  // All announcements fetched once
-  const [allAnnouncements, setAllAnnouncements] = useState([]);
+function getAnnouncementTitle(announcement) {
+  const title = announcement?.title;
+  return typeof title === "string" && title.trim()
+    ? title.trim()
+    : TEXT.fallbackTitle;
+}
 
-  // Desired page (user's intent) — may be clamped before use
-  const [currentPage, setCurrentPage] = useState(1);
+function formatIndexDate(publishedAt) {
+  const date = parsePublishedDate(publishedAt);
+  if (!date) return TEXT.noDate;
+  return date.toLocaleDateString("en-GB", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  });
+}
+
+function AnnouncementDrawer({
+  announcements,
+  selectedId,
+  onSelect,
+  onClose,
+}) {
+  useEffect(() => {
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = previousOverflow;
+    };
+  }, []);
+
+  useEffect(() => {
+    const handleKeyDown = (e) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [onClose]);
+
+  return (
+    <div
+      className="announcement-drawer-overlay"
+      onClick={onClose}
+      role="dialog"
+      aria-modal="true"
+      aria-label={TEXT.drawerAriaLabel}
+    >
+      <div
+        className="announcement-drawer-panel"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="announcement-drawer-header">
+          <h3>
+            {TEXT.indexHeading} ({announcements.length})
+          </h3>
+          <button
+            type="button"
+            className="announcement-drawer-close"
+            onClick={onClose}
+            aria-label={TEXT.closeDrawerAria}
+          >
+            &times;
+          </button>
+        </div>
+
+        <div className="announcement-drawer-list">
+          {announcements.map((item) => {
+            const isSelected = item.id === selectedId;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                className={`announcement-index-item ${
+                  isSelected ? "is-active" : ""
+                }`}
+                aria-current={isSelected ? "true" : undefined}
+                onClick={() => onSelect(item.id)}
+              >
+                <span className="announcement-index-title">
+                  {getAnnouncementTitle(item)}
+                </span>
+                <span className="announcement-index-date">
+                  {formatIndexDate(item.publishedAt)}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function Announcements() {
+  const [allAnnouncements, setAllAnnouncements] = useState([]);
+  const [selectedId, setSelectedId] = useState(null);
+  const [drawerOpen, setDrawerOpen] = useState(false);
 
   const [sectionRef, isVisible] = useIntersectionObserver({ threshold: 0.1 });
-
-  // Responsive page size: 1 on mobile, 3 on desktop
+  const containerRef = useRef(null);
   const isMobile = useMediaQuery("(max-width: 767px)");
-  const pageSize  = isMobile ? 1 : 3;
 
-  // Derived pagination — no effects needed for page clamping.
-  // If the user is on page 5 (mobile) and switches to desktop the total page
-  // count shrinks, so Math.min automatically corrects the page for this render.
-  const totalPages  = Math.max(1, Math.ceil(allAnnouncements.length / pageSize));
-  const safePage    = Math.min(currentPage, totalPages);         // always valid
-  const startIndex  = (safePage - 1) * pageSize;
-  const visible     = allAnnouncements.slice(startIndex, startIndex + pageSize);
-
-  // Lightbox state
-  const [lightboxOpen,   setLightboxOpen]   = useState(false);
+  const [lightboxOpen, setLightboxOpen] = useState(false);
   const [lightboxSlides, setLightboxSlides] = useState([]);
-  const [lightboxIndex,  setLightboxIndex]  = useState(0);
+  const [lightboxIndex, setLightboxIndex] = useState(0);
 
   const openLightbox = useCallback((images, startIndex) => {
     setLightboxSlides(
-      images.map((img) => ({ src: getFullUrl(img), description: getCaption(img) }))
+      images.map((img) => ({
+        src: getFullUrl(img),
+        description: getCaption(img),
+      }))
     );
     setLightboxIndex(startIndex);
     setLightboxOpen(true);
   }, []);
 
-  // Single fetch — runs once on mount
   useEffect(() => {
     async function fetchAnnouncements() {
       try {
-        // Large page ceiling so we get everything in one request.
-        // For a masjid site this will never hit the limit.
         const url =
           `${API_URL}/api/announcements` +
           `?sort=publishedAt:desc` +
@@ -92,104 +197,219 @@ function Announcements() {
       }
     }
     fetchAnnouncements();
-  }, []); // ← empty deps: fetch once, paginate client-side
+  }, []);
+
+  const selectedAnnouncement = useMemo(() => {
+    if (!allAnnouncements.length) return null;
+    return (
+      allAnnouncements.find((item) => item.id === selectedId) ||
+      allAnnouncements[0]
+    );
+  }, [allAnnouncements, selectedId]);
+
+  const selectedIndex = useMemo(() => {
+    if (!selectedAnnouncement) return 0;
+    const idx = allAnnouncements.findIndex(
+      (item) => item.id === selectedAnnouncement.id
+    );
+    return idx >= 0 ? idx : 0;
+  }, [allAnnouncements, selectedAnnouncement]);
+
+  const hasMultiple = allAnnouncements.length > 1;
+
+  const handleSelectAnnouncement = useCallback(
+    (id, shouldScrollOnMobile = false) => {
+      setSelectedId(id);
+      setDrawerOpen(false);
+      if (shouldScrollOnMobile && isMobile && containerRef.current) {
+        const prefersReduced =
+          typeof window !== "undefined" &&
+          window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        containerRef.current.scrollIntoView({
+          behavior: prefersReduced ? "auto" : "smooth",
+          block: "start",
+        });
+      }
+    },
+    [isMobile]
+  );
+
+  const handleStep = useCallback(
+    (delta) => {
+      if (!hasMultiple) return;
+      const nextIndex = selectedIndex + delta;
+      if (nextIndex < 0 || nextIndex >= allAnnouncements.length) return;
+      setSelectedId(allAnnouncements[nextIndex].id);
+    },
+    [allAnnouncements, hasMultiple, selectedIndex]
+  );
 
   const dateMonthDayOptions = { month: "short", day: "numeric" };
-  const dateYearOptions     = { year: "numeric" };
+  const dateYearOptions = { year: "numeric" };
+
+  const publishedDate = selectedAnnouncement
+    ? parsePublishedDate(selectedAnnouncement.publishedAt)
+    : null;
+  const markdownContent = selectedAnnouncement
+    ? convertBlocksToMarkdown(selectedAnnouncement.content).trim()
+    : "";
+  const selectedImages = selectedAnnouncement
+    ? getAnnouncementImages(selectedAnnouncement)
+    : [];
 
   return (
     <div
-      id="announcements"
       className={`announcements-section ${isVisible ? "is-visible" : ""}`}
       ref={sectionRef}
     >
       <div className="announcements-content-wrapper">
         <h2>{TEXT.title}</h2>
 
-        {allAnnouncements.length > 0 ? (
-          <div className="announcements-container">
-            {/* key includes pageSize so animation re-fires on breakpoint change */}
-            <div className="announcements-list" key={`${safePage}-${pageSize}`}>
-              {visible.map((announcement) => {
-                const publishedDate = announcement.publishedAt
-                  ? new Date(announcement.publishedAt)
-                  : null;
+        {selectedAnnouncement ? (
+          <div
+            ref={containerRef}
+            className={`announcements-container ${
+              hasMultiple ? "has-index" : "is-single"
+            }`}
+          >
+            {hasMultiple && isMobile && (
+              <div className="announcement-mobile-bar">
+                <button
+                  type="button"
+                  className="announcement-selector-trigger"
+                  onClick={() => setDrawerOpen(true)}
+                  aria-haspopup="dialog"
+                  aria-expanded={drawerOpen}
+                >
+                  <FaListUl className="selector-icon" aria-hidden="true" />
+                  <span className="selector-label">{TEXT.selectorPrefix}</span>{" "}
+                  <span className="selector-count">
+                    ({selectedIndex + 1} {TEXT.selectorOf} {allAnnouncements.length})
+                  </span>
+                  <FaChevronDown
+                    className="selector-chevron"
+                    aria-hidden="true"
+                  />
+                </button>
 
-                return (
-                  <div key={announcement.id} className="announcement-card">
-                    <div className="announcement-date">
-                      {publishedDate ? (
-                        <>
-                          <span className="date-month-day">
-                            {publishedDate.toLocaleDateString("en-GB", dateMonthDayOptions)}
-                          </span>
-                          <span className="date-year">
-                            {publishedDate.toLocaleDateString("en-GB", dateYearOptions)}
-                          </span>
-                        </>
-                      ) : (
-                        <span>{TEXT.noDate}</span>
+                <div className="announcement-step-controls">
+                  <button
+                    type="button"
+                    className="announcement-step-btn"
+                    onClick={() => handleStep(-1)}
+                    disabled={selectedIndex === 0}
+                    aria-label={TEXT.previousAnnouncementAria}
+                  >
+                    <FaChevronLeft aria-hidden="true" />
+                  </button>
+                  <button
+                    type="button"
+                    className="announcement-step-btn"
+                    onClick={() => handleStep(1)}
+                    disabled={selectedIndex === allAnnouncements.length - 1}
+                    aria-label={TEXT.nextAnnouncementAria}
+                  >
+                    <FaChevronRight aria-hidden="true" />
+                  </button>
+                </div>
+              </div>
+            )}
+
+            <article
+              className="announcement-detail-pane"
+              aria-live="polite"
+              key={selectedAnnouncement.id}
+            >
+              <div className="announcement-date-badge">
+                {publishedDate ? (
+                  <>
+                    <span className="date-month-day">
+                      {publishedDate.toLocaleDateString(
+                        "en-GB",
+                        dateMonthDayOptions
                       )}
-                    </div>
+                    </span>
+                    <span className="date-year">
+                      {publishedDate.toLocaleDateString(
+                        "en-GB",
+                        dateYearOptions
+                      )}
+                    </span>
+                  </>
+                ) : (
+                  <span>{TEXT.noDate}</span>
+                )}
+              </div>
 
-                    <div className="announcement-main">
-                      <h3>{announcement.title}</h3>
-                      <div className="announcement-content">
-                        <ReactMarkdown>
-                          {convertBlocksToMarkdown(announcement.content)}
-                        </ReactMarkdown>
-                      </div>
+              <div className="announcement-main">
+                <h3>{getAnnouncementTitle(selectedAnnouncement)}</h3>
 
-                      {(() => {
-                        const imgs =
-                          announcement.images?.data || announcement.images || [];
-                        if (!imgs.length) return null;
-                        return (
-                          <AnnouncementImageGrid
-                            images={imgs}
-                            onImageClick={(idx) => openLightbox(imgs, idx)}
-                          />
-                        );
-                      })()}
-                    </div>
+                {markdownContent && (
+                  <div className="announcement-content">
+                    <ReactMarkdown>{markdownContent}</ReactMarkdown>
                   </div>
-                );
-              })}
-            </div>
+                )}
 
-            {/* Pagination controls */}
-            <div className="pagination-controls">
-              <button
-                className="pagination-btn"
-                onClick={() => setCurrentPage((p) => Math.max(p - 1, 1))}
-                disabled={safePage === 1}
+                {selectedImages.length > 0 && (
+                  <AnnouncementImageGrid
+                    images={selectedImages}
+                    onImageClick={(idx) => openLightbox(selectedImages, idx)}
+                  />
+                )}
+              </div>
+            </article>
+
+            {hasMultiple && !isMobile && (
+              <aside
+                className="announcement-index-pane"
+                aria-label={TEXT.indexAriaLabel}
               >
-                <FaArrowLeft />
-                <span>{TEXT.previous}</span>
-              </button>
+                <div className="announcement-index-header">
+                  <span>{TEXT.indexHeading}</span>
+                  <span className="announcement-index-count">
+                    {allAnnouncements.length}
+                  </span>
+                </div>
 
-              <span className="pagination-status">
-                {TEXT.pagePrefix} {safePage} {TEXT.pageOf} {totalPages}
-              </span>
-
-              <button
-                className="pagination-btn"
-                onClick={() => setCurrentPage((p) => Math.min(p + 1, totalPages))}
-                disabled={safePage === totalPages}
-              >
-                <span>{TEXT.next}</span>
-                <FaArrowRight />
-              </button>
-            </div>
+                <div className="announcement-index-list">
+                  {allAnnouncements.map((item) => {
+                    const isSelected = item.id === selectedAnnouncement.id;
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        className={`announcement-index-item ${
+                          isSelected ? "is-active" : ""
+                        }`}
+                        aria-current={isSelected ? "true" : undefined}
+                        onClick={() => handleSelectAnnouncement(item.id, false)}
+                      >
+                        <span className="announcement-index-title">
+                          {getAnnouncementTitle(item)}
+                        </span>
+                        <span className="announcement-index-date">
+                          {formatIndexDate(item.publishedAt)}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </aside>
+            )}
           </div>
         ) : (
-          <p className="no-announcements-message">
-            {TEXT.noAnnouncements}
-          </p>
+          <p className="no-announcements-message">{TEXT.noAnnouncements}</p>
         )}
-
-        <WhatsApp />
       </div>
+
+      {hasMultiple && isMobile && drawerOpen && selectedAnnouncement && (
+        <AnnouncementDrawer
+          announcements={allAnnouncements}
+          selectedId={selectedAnnouncement.id}
+          onSelect={(id) => handleSelectAnnouncement(id, true)}
+          onClose={() => setDrawerOpen(false)}
+        />
+      )}
 
       <Lightbox
         open={lightboxOpen}

@@ -1,10 +1,15 @@
+.whatsapp-section-band {
+  background-color: #f3f4f6;
+  padding: 4.5rem 0;
+}
+
 .whatsapp-join-section {
   display: flex;
   align-items: center;
   gap: 2.5rem;
 
   max-width: 1200px;
-  margin: 6rem auto 4rem;
+  margin: 0 auto;
   padding: 0 2rem;
   box-sizing: border-box;
 }
@@ -94,12 +99,16 @@
 }
 
 @media (min-width: 1600px) {
+  .whatsapp-section-band {
+    padding: 6rem 0;
+  }
+
   .whatsapp-join-section {
     max-width: 1400px;
     padding: 0 2rem;
 
     gap: 5rem;
-    margin: 8rem auto 6rem;
+    margin: 0 auto;
   }
 
   .whatsapp-image-container {
@@ -124,6 +133,10 @@
 
 /* --- Mobile Responsive --- */
 @media (max-width: 768px) {
+  .whatsapp-section-band {
+    padding: 3.5rem 0;
+  }
+
   .whatsapp-join-section {
     flex-direction: column;
     gap: 2rem;

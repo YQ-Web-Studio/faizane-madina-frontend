@@ -4,6 +4,7 @@ import Hero from "./components/Hero";
 // Import Top-of-Page components normally to prevent Layout Shifts (CLS)
 import PrayerTimes from "./components/PrayerTimes";
 import RamadanCountdown from "./components/RamadanCountdown";
+import LatestUpdatePopup from "./components/LatestUpdatePopup";
 import "./App.css";
 
 // Lazy Load "Below the Fold" content to save bandwidth (FCP)
@@ -87,6 +88,8 @@ function App() {
           <Footer />
         </Suspense>
       </section>
+
+      <LatestUpdatePopup />
     </div>
   );
 }

@@ -1,6 +1,6 @@
 /* =============================================
    AnnouncementImageGrid.css
-   Twitter-style image grid for 1–4 images
+   Adaptive Twitter-style image grid for 1–4 images
    ============================================= */
 
 .announcement-image-grid {
@@ -10,27 +10,104 @@
   overflow: hidden;
   margin-top: 0.85rem;
   width: 100%;
-  /* Cap height so tall portrait images don't dominate */
-  max-height: 500px;
 }
 
-/* ---- 1 image: full width, fixed height ---- */
+/* ---- 1 image: adaptive layout by orientation ---- */
 .announcement-image-grid.count-1 {
   grid-template-columns: 1fr;
-  max-height: 380px;
+}
+
+.announcement-image-grid.count-1.orientation-landscape {
+  max-height: 440px;
+}
+
+.announcement-image-grid.count-1.orientation-landscape .announcement-img-cell {
+  width: 100%;
+  max-height: 440px;
+}
+
+.announcement-image-grid.count-1.orientation-landscape .announcement-img-foreground {
+  width: 100%;
+  height: 100%;
+  max-height: 440px;
+  object-fit: cover;
+}
+
+.announcement-image-grid.count-1.orientation-portrait,
+.announcement-image-grid.count-1.orientation-square {
+  max-height: 520px;
+}
+
+.announcement-image-grid.count-1.orientation-portrait .announcement-img-cell,
+.announcement-image-grid.count-1.orientation-square .announcement-img-cell {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background-color: #0b1912;
+  max-height: 520px;
+  min-height: 220px;
+  width: 100%;
+}
+
+.announcement-img-backdrop {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  filter: blur(20px) brightness(0.55);
+  transform: scale(1.1);
+  pointer-events: none;
+  z-index: 0;
+}
+
+.announcement-img-foreground {
+  position: relative;
+  z-index: 1;
+  width: auto;
+  max-width: 100%;
+  max-height: 520px;
+  height: auto;
+  object-fit: contain;
+  display: block;
 }
 
 /* ---- 2 images: 50/50 side-by-side ---- */
 .announcement-image-grid.count-2 {
   grid-template-columns: 1fr 1fr;
-  max-height: 280px;
+}
+
+.announcement-image-grid.count-2.has-portrait {
+  max-height: 440px;
+}
+
+.announcement-image-grid.count-2.has-portrait .announcement-img-cell {
+  aspect-ratio: 4 / 5;
+  max-height: 440px;
+}
+
+.announcement-image-grid.count-2.is-landscape-pair {
+  max-height: 340px;
+}
+
+.announcement-image-grid.count-2.is-landscape-pair .announcement-img-cell {
+  aspect-ratio: 4 / 3;
+  max-height: 340px;
 }
 
 /* ---- 3 images: one tall on left, two stacked on right ---- */
 .announcement-image-grid.count-3 {
   grid-template-columns: 1fr 1fr;
-  grid-template-rows: auto auto;
-  max-height: 340px;
+  grid-template-rows: minmax(0, 1fr) minmax(0, 1fr);
+  height: 440px;
+  max-height: 440px;
+}
+
+.announcement-image-grid.count-3 .announcement-img-cell,
+.announcement-image-grid.count-4 .announcement-img-cell {
+  min-height: 0;
+  height: 100%;
 }
 
 .announcement-image-grid.count-3 .announcement-img-cell:first-child {
@@ -40,8 +117,9 @@
 /* ---- 4 images: 2×2 grid ---- */
 .announcement-image-grid.count-4 {
   grid-template-columns: 1fr 1fr;
-  grid-template-rows: 1fr 1fr;
-  max-height: 400px;
+  grid-template-rows: minmax(0, 1fr) minmax(0, 1fr);
+  height: 460px;
+  max-height: 460px;
 }
 
 /* ---- Shared cell styles ---- */
@@ -52,6 +130,7 @@
   background-color: #111;
   /* Equal height within each row */
   min-height: 140px;
+  touch-action: manipulation;
 }
 
 .announcement-img-cell img {
@@ -62,9 +141,74 @@
   transition: transform 0.25s ease, filter 0.25s ease;
 }
 
+/* Keep backdrop sizing/filter unaffected by the generic cell img rule */
+.announcement-img-cell .announcement-img-backdrop {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  filter: blur(20px) brightness(0.55);
+  transform: scale(1.1);
+}
+
+.announcement-img-cell .announcement-img-foreground {
+  width: auto;
+  height: auto;
+  max-width: 100%;
+  max-height: 520px;
+  object-fit: contain;
+}
+
+.announcement-image-grid.count-1.orientation-landscape
+  .announcement-img-cell
+  .announcement-img-foreground {
+  width: 100%;
+  height: 100%;
+  max-height: 440px;
+  object-fit: cover;
+}
+
+.announcement-img-cell.is-portrait-cell img {
+  object-position: center 20%;
+}
+
 .announcement-img-cell:hover img {
   transform: scale(1.04);
   filter: brightness(0.88);
+}
+
+.announcement-img-cell:hover .announcement-img-backdrop {
+  transform: scale(1.1);
+  filter: blur(20px) brightness(0.55);
+}
+
+.announcement-img-cell:hover .announcement-img-foreground {
+  transform: scale(1.02);
+  filter: brightness(0.95);
+}
+
+/* ---- Subtle zoom affordance badge on single-image cards ---- */
+.announcement-img-zoom-badge {
+  position: absolute;
+  bottom: 0.75rem;
+  right: 0.75rem;
+  z-index: 2;
+  width: 2rem;
+  height: 2rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 9999px;
+  background: rgba(0, 0, 0, 0.65);
+  color: #fff;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  pointer-events: none;
+  transition: background-color 0.2s ease, transform 0.2s ease;
+}
+
+.announcement-img-cell:hover .announcement-img-zoom-badge,
+.announcement-img-cell:focus-visible .announcement-img-zoom-badge {
+  background: rgba(0, 0, 0, 0.85);
+  transform: scale(1.08);
 }
 
 /* ---- "+N more" overlay on the 4th thumbnail ---- */
@@ -99,20 +243,72 @@
 
 /* ---- Mobile: reduce heights slightly ---- */
 @media (max-width: 600px) {
-  .announcement-image-grid.count-1 {
-    max-height: 260px;
-  }
-  .announcement-image-grid.count-2 {
-    max-height: 200px;
-  }
-  .announcement-image-grid.count-3,
-  .announcement-image-grid.count-4 {
+  .announcement-image-grid.count-1.orientation-landscape,
+  .announcement-image-grid.count-1.orientation-landscape .announcement-img-cell,
+  .announcement-image-grid.count-1.orientation-landscape
+    .announcement-img-cell
+    .announcement-img-foreground {
     max-height: 300px;
   }
+
+  .announcement-image-grid.count-1.orientation-portrait,
+  .announcement-image-grid.count-1.orientation-square,
+  .announcement-image-grid.count-1.orientation-portrait .announcement-img-cell,
+  .announcement-image-grid.count-1.orientation-square .announcement-img-cell,
+  .announcement-image-grid.count-1.orientation-portrait
+    .announcement-img-cell
+    .announcement-img-foreground,
+  .announcement-image-grid.count-1.orientation-square
+    .announcement-img-cell
+    .announcement-img-foreground {
+    max-height: 440px;
+  }
+
+  .announcement-image-grid.count-2.has-portrait,
+  .announcement-image-grid.count-2.has-portrait .announcement-img-cell {
+    max-height: 320px;
+  }
+
+  .announcement-image-grid.count-2.is-landscape-pair,
+  .announcement-image-grid.count-2.is-landscape-pair .announcement-img-cell {
+    max-height: 240px;
+  }
+
+  .announcement-image-grid.count-3 {
+    height: 320px;
+    max-height: 320px;
+  }
+
+  .announcement-image-grid.count-4 {
+    height: 340px;
+    max-height: 340px;
+  }
+
   .announcement-img-cell {
     min-height: 110px;
   }
+
+  .announcement-image-grid.count-3 .announcement-img-cell,
+  .announcement-image-grid.count-4 .announcement-img-cell {
+    min-height: 0;
+  }
+
   .announcement-img-more-overlay span {
     font-size: 1.5rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .announcement-img-cell img,
+  .announcement-img-more-overlay,
+  .announcement-img-zoom-badge {
+    transition: none;
+  }
+
+  .announcement-img-cell:hover img:not(.announcement-img-backdrop),
+  .announcement-img-cell:hover .announcement-img-foreground,
+  .announcement-img-cell:hover .announcement-img-zoom-badge,
+  .announcement-img-cell:focus-visible .announcement-img-zoom-badge {
+    transform: none;
   }
 }

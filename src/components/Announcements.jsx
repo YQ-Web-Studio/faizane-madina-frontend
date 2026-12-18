@@ -84,18 +84,61 @@ function AnnouncementDrawer({
   selectedId,
   onSelect,
   onClose,
+  triggerRef,
 }) {
+  const panelRef = useRef(null);
+  const closeButtonRef = useRef(null);
+
   useEffect(() => {
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
+    const activeEl = document.activeElement;
+    const returnTarget =
+      triggerRef?.current ||
+      (activeEl instanceof HTMLElement ? activeEl : null);
+    closeButtonRef.current?.focus();
+
     return () => {
       document.body.style.overflow = previousOverflow;
+      if (returnTarget && returnTarget.isConnected) {
+        returnTarget.focus();
+      }
     };
-  }, []);
+  }, [triggerRef]);
 
   useEffect(() => {
     const handleKeyDown = (e) => {
-      if (e.key === "Escape") onClose();
+      if (e.key === "Escape") {
+        onClose();
+        return;
+      }
+      if (e.key !== "Tab" || !panelRef.current) return;
+
+      const focusable = panelRef.current.querySelectorAll(
+        'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+      );
+      if (!focusable.length) {
+        e.preventDefault();
+        return;
+      }
+
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (e.shiftKey) {
+        if (
+          document.activeElement === first ||
+          !panelRef.current.contains(document.activeElement)
+        ) {
+          e.preventDefault();
+          last.focus();
+        }
+      } else if (
+        document.activeElement === last ||
+        !panelRef.current.contains(document.activeElement)
+      ) {
+        e.preventDefault();
+        first.focus();
+      }
     };
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
@@ -110,6 +153,7 @@ function AnnouncementDrawer({
       aria-label={TEXT.drawerAriaLabel}
     >
       <div
+        ref={panelRef}
         className="announcement-drawer-panel"
         onClick={(e) => e.stopPropagation()}
       >
@@ -118,6 +162,7 @@ function AnnouncementDrawer({
             {TEXT.indexHeading} ({announcements.length})
           </h3>
           <button
+            ref={closeButtonRef}
             type="button"
             className="announcement-drawer-close"
             onClick={onClose}
@@ -162,7 +207,12 @@ function Announcements() {
 
   const [sectionRef, isVisible] = useIntersectionObserver({ threshold: 0.1 });
   const containerRef = useRef(null);
+  const selectorTriggerRef = useRef(null);
   const isMobile = useMediaQuery("(max-width: 767px)");
+
+  useEffect(() => {
+    if (!isMobile) setDrawerOpen(false);
+  }, [isMobile]);
 
   const [lightboxOpen, setLightboxOpen] = useState(false);
   const [lightboxSlides, setLightboxSlides] = useState([]);
@@ -275,6 +325,7 @@ function Announcements() {
             {hasMultiple && isMobile && (
               <div className="announcement-mobile-bar">
                 <button
+                  ref={selectorTriggerRef}
                   type="button"
                   className="announcement-selector-trigger"
                   onClick={() => setDrawerOpen(true)}
@@ -408,6 +459,7 @@ function Announcements() {
           selectedId={selectedAnnouncement.id}
           onSelect={(id) => handleSelectAnnouncement(id, true)}
           onClose={() => setDrawerOpen(false)}
+          triggerRef={selectorTriggerRef}
         />
       )}
 

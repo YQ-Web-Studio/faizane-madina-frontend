@@ -188,12 +188,28 @@ test.describe("Announcements & Community Notices", () => {
       "Weekly Tafseer Circle"
     );
 
-    // Open drawer and dismiss with Escape
+    // Open drawer, verify focus management, and dismiss with Escape
     await trigger.click();
     const drawer = page.getByRole("dialog", { name: "Browse all announcements" });
     await expect(drawer).toBeVisible();
+    await expect(
+      drawer.getByRole("button", { name: "Close announcements drawer" })
+    ).toBeFocused();
+    await page.keyboard.press("Shift+Tab");
+    await expect(drawer.locator(".announcement-index-item").last()).toBeFocused();
     await page.keyboard.press("Escape");
     await expect(drawer).toHaveCount(0);
+    await expect(trigger).toBeFocused();
+
+    // Open drawer, resize to desktop and back to mobile, ensure drawer stays closed
+    await trigger.click();
+    await expect(drawer).toBeVisible();
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await expect(drawer).toHaveCount(0);
+    await page.setViewportSize({ width: 375, height: 667 });
+    await expect(drawer).toHaveCount(0);
+    const bodyOverflow = await page.evaluate(() => document.body.style.overflow);
+    expect(bodyOverflow).not.toBe("hidden");
 
     // Open drawer and dismiss via backdrop click
     await trigger.click();

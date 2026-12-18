@@ -119,12 +119,10 @@ test.describe("Latest Update Popup (FMMS-6)", () => {
     );
     expect(desktopOverflow).toBe(false);
 
-    // Clicking View All dismisses card and scrolls to #announcements
-    const viewAllBtn = card.getByRole("button", {
-      name: "View All Announcements",
-    });
-    await expect(viewAllBtn).toBeVisible();
-    await viewAllBtn.click();
+    // Clicking View More dismisses card and scrolls to #announcements
+    const viewMoreBtn = card.getByRole("button", { name: "View More" });
+    await expect(viewMoreBtn).toBeVisible();
+    await viewMoreBtn.click();
 
     await expect(card).toHaveCount(0);
     await expect(page.locator("#announcements")).toBeInViewport({
@@ -138,12 +136,12 @@ test.describe("Latest Update Popup (FMMS-6)", () => {
     expect(counts.gallery).toBe(1);
   });
 
-  test("mobile uses compact two-stage card with expand, minimize, dismiss, and no overflow", async ({
+  test("mobile uses compact card and navigates directly to #announcements on tap", async ({
     page,
   }) => {
     await page.setViewportSize({ width: 375, height: 667 });
 
-    const state = {
+    let state = {
       announcements: [createAnnouncement()],
       gallery: [createGalleryImage()],
     };
@@ -154,13 +152,17 @@ test.describe("Latest Update Popup (FMMS-6)", () => {
     const card = page.getByRole("region", { name: "Latest Masjid update" });
     await expect(card).toBeVisible({ timeout: 6000 });
 
-    // Compact initial state: <= 180px tall and NO View All button
+    // Compact initial state: <= 180px tall, no View More button, no Minimize button
     const compactBox = await card.boundingBox();
     expect(compactBox).not.toBeNull();
     expect(compactBox.height).toBeLessThanOrEqual(180);
     await expect(
-      card.getByRole("button", { name: "View All Announcements" })
+      card.getByRole("button", { name: "View More" })
     ).toHaveCount(0);
+    await expect(
+      card.getByRole("button", { name: "Minimize latest update" })
+    ).toHaveCount(0);
+    await expect(card).toContainText("Tap to read full post →");
 
     const compactOverflow = await page.evaluate(
       () =>
@@ -169,33 +171,36 @@ test.describe("Latest Update Popup (FMMS-6)", () => {
     );
     expect(compactOverflow).toBe(false);
 
-    // Expand compact trigger
-    await card.getByRole("button", { name: "Expand latest update" }).click();
-    await expect(
-      card.getByRole("button", { name: "Minimize latest update" })
-    ).toBeVisible();
-    await expect(
-      card.getByRole("button", { name: "View All Announcements" })
-    ).toBeVisible();
-    await expect(card).toContainText("First Jamaat starts at 7:30 AM");
+    // Tapping compact card directly dismisses, persists, and scrolls to #announcements
+    await card.locator(".latest-update-compact-trigger").click();
+    await expect(card).toHaveCount(0);
 
-    const expandedOverflow = await page.evaluate(
-      () =>
-        document.documentElement.scrollWidth >
-        document.documentElement.clientWidth
+    const storedKey = await page.evaluate(
+      (key) => window.localStorage.getItem(key),
+      DISMISSED_STORAGE_KEY
     );
-    expect(expandedOverflow).toBe(false);
+    expect(storedKey).toBe("announcement-101");
+    await expect(page.locator("#announcements")).toBeInViewport({
+      timeout: 5000,
+    });
 
-    // Minimize collapses back to compact state without View All CTA
-    await card.getByRole("button", { name: "Minimize latest update" }).click();
-    await expect(
-      card.getByRole("button", { name: "Expand latest update" })
-    ).toBeVisible();
-    await expect(
-      card.getByRole("button", { name: "View All Announcements" })
-    ).toHaveCount(0);
-
-    // Close button dismisses card
+    // Reloading with a newer announcement re-triggers on mobile, close button dismisses cleanly
+    state = {
+      announcements: [
+        createAnnouncement({
+          id: 102,
+          title: "Newer Mobile Announcement",
+          publishedAt: "2026-12-18T12:00:00.000Z",
+        }),
+      ],
+      gallery: [],
+    };
+    // Navigate back to top (reload preserves scrolled #announcements position, which suppresses popup by design)
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await page.reload();
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await expect(card).toBeVisible({ timeout: 6000 });
+    await expect(card).toContainText("Newer Mobile Announcement");
     await card.getByRole("button", { name: "Dismiss latest update" }).click();
     await expect(card).toHaveCount(0);
   });
@@ -228,9 +233,9 @@ test.describe("Latest Update Popup (FMMS-6)", () => {
       "A new photo was recently added to our gallery."
     );
 
-    const viewPhotosBtn = card.getByRole("button", { name: "View All Photos" });
-    await expect(viewPhotosBtn).toBeVisible();
-    await viewPhotosBtn.click();
+    const viewMoreBtn = card.getByRole("button", { name: "View More" });
+    await expect(viewMoreBtn).toBeVisible();
+    await viewMoreBtn.click();
 
     await expect(card).toHaveCount(0);
     await expect(page.locator("#gallery")).toBeInViewport({ timeout: 5000 });
@@ -281,7 +286,10 @@ test.describe("Latest Update Popup (FMMS-6)", () => {
       ],
       gallery: [],
     };
+    // Navigate back to top (reload preserves scrolled #announcements position, which suppresses popup by design)
+    await page.evaluate(() => window.scrollTo(0, 0));
     await page.reload();
+    await page.evaluate(() => window.scrollTo(0, 0));
     await expect(card).toBeVisible({ timeout: 6000 });
     await expect(card).toContainText("Text Only Notice");
     await expect(card).toContainText("No flyer attached for this notice.");
@@ -330,7 +338,10 @@ test.describe("Latest Update Popup (FMMS-6)", () => {
       ],
       gallery: [],
     };
+    // Navigate back to top (reload preserves scrolled #announcements position, which suppresses popup by design)
+    await page.evaluate(() => window.scrollTo(0, 0));
     await page.reload();
+    await page.evaluate(() => window.scrollTo(0, 0));
     await expect(card).toBeVisible({ timeout: 6000 });
     await expect(card).toContainText("Newer Community Notice");
   });
@@ -352,5 +363,35 @@ test.describe("Latest Update Popup (FMMS-6)", () => {
       .getByRole("region", { name: "Latest Masjid update" });
     await expect(iframeCard).toHaveCount(0);
     expect(counts.announcements).toBeLessThanOrEqual(1);
+  });
+
+  test("defers popup while a cookie consent banner is visible and reveals once closed", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    const state = {
+      announcements: [createAnnouncement({ id: 801 })],
+      gallery: [],
+    };
+    await setupApiMocks(page, () => state);
+
+    await page.goto("/");
+    await page.evaluate(() => {
+      const banner = document.createElement("div");
+      banner.className = "cookie-consent-banner";
+      banner.style.cssText =
+        "position:fixed;bottom:0;left:0;right:0;height:80px;background:#111;color:#fff;z-index:2000;";
+      banner.textContent = "We use cookies";
+      document.body.appendChild(banner);
+    });
+
+    const card = page.getByRole("region", { name: "Latest Masjid update" });
+    await page.waitForTimeout(4000);
+    await expect(card).toHaveCount(0);
+
+    await page.evaluate(() => {
+      document.querySelector(".cookie-consent-banner")?.remove();
+    });
+    await expect(card).toBeVisible({ timeout: 3000 });
   });
 });

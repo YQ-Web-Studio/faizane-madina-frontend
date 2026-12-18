@@ -24,13 +24,20 @@ const TEXT = {
   tapToRead: "Tap to read full post →",
   tapToViewFlyer: "Tap to view flyer →",
   tapToViewPhoto: "Tap to view photo →",
-  viewAllAnnouncements: "View All Announcements",
-  viewAllPhotos: "View All Photos",
-  minimizeAria: "Minimize latest update",
-  minimizeLabel: "Minimize",
+  viewMore: "View More",
   closeAria: "Dismiss latest update",
-  expandAria: "Expand latest update",
 };
+
+const COOKIE_BANNER_SELECTOR = [
+  "#onetrust-banner-sdk",
+  "#CybotCookiebotDialog",
+  ".cc-window",
+  "[data-cookie-consent]",
+  '[id*="cookie-banner" i]',
+  '[id*="cookie-consent" i]',
+  '[class*="cookie-banner" i]',
+  '[class*="cookie-consent" i]',
+].join(", ");
 
 const DATE_FORMAT = new Intl.DateTimeFormat("en-GB", {
   day: "numeric",
@@ -64,11 +71,27 @@ function isTargetSectionVisible() {
   });
 }
 
+function isCookieBannerVisible() {
+  if (typeof document === "undefined" || typeof window === "undefined") {
+    return false;
+  }
+  const banners = document.querySelectorAll(COOKIE_BANNER_SELECTOR);
+  return Array.from(banners).some((el) => {
+    const style = window.getComputedStyle(el);
+    if (style.display === "none" || style.visibility === "hidden") {
+      return false;
+    }
+    const rect = el.getBoundingClientRect();
+    return rect.width > 0 && rect.height > 0;
+  });
+}
+
 function isOverlayOpen() {
   if (typeof document === "undefined") return false;
   return Boolean(
     document.body?.style.overflow === "hidden" ||
-      document.querySelector('[role="dialog"], .yarl__root')
+      document.querySelector('[role="dialog"], .yarl__root') ||
+      isCookieBannerVisible()
   );
 }
 
@@ -113,7 +136,6 @@ function LatestUpdatePopup({ delayMs = 3200 }) {
   const isMobile = useMediaQuery("(max-width: 767px)");
   const [item, setItem] = useState(null);
   const [isVisible, setIsVisible] = useState(false);
-  const [isExpanded, setIsExpanded] = useState(false);
   const [loadedOrientations, setLoadedOrientations] = useState({});
 
   const visitedTargetRef = useRef(false);
@@ -134,12 +156,57 @@ function LatestUpdatePopup({ delayMs = 3200 }) {
 
     let cancelled = false;
     let revealTimer = null;
+    let bannerObserver = null;
     visitedTargetRef.current = isTargetSectionVisible();
 
     const handleScroll = () => {
       if (isTargetSectionVisible()) {
         visitedTargetRef.current = true;
       }
+    };
+
+    const tryReveal = (latest) => {
+      if (cancelled) return;
+      if (visitedTargetRef.current || isTargetSectionVisible()) {
+        window.removeEventListener("scroll", handleScroll);
+        return;
+      }
+      if (isOverlayOpen()) {
+        if (
+          isCookieBannerVisible() &&
+          typeof MutationObserver !== "undefined" &&
+          !bannerObserver
+        ) {
+          bannerObserver = new MutationObserver(() => {
+            if (!isCookieBannerVisible()) {
+              bannerObserver.disconnect();
+              bannerObserver = null;
+              window.removeEventListener("scroll", handleScroll);
+              if (
+                !cancelled &&
+                !visitedTargetRef.current &&
+                !isTargetSectionVisible() &&
+                !isOverlayOpen()
+              ) {
+                setItem(latest);
+                setIsVisible(true);
+              }
+            }
+          });
+          bannerObserver.observe(document.body, {
+            childList: true,
+            subtree: true,
+            attributes: true,
+            attributeFilter: ["class", "style", "hidden"],
+          });
+        } else {
+          window.removeEventListener("scroll", handleScroll);
+        }
+        return;
+      }
+      window.removeEventListener("scroll", handleScroll);
+      setItem(latest);
+      setIsVisible(true);
     };
 
     window.addEventListener("scroll", handleScroll, { passive: true });
@@ -155,18 +222,7 @@ function LatestUpdatePopup({ delayMs = 3200 }) {
         }
 
         revealTimer = window.setTimeout(() => {
-          window.removeEventListener("scroll", handleScroll);
-          if (cancelled) return;
-          if (
-            visitedTargetRef.current ||
-            isTargetSectionVisible() ||
-            isOverlayOpen()
-          ) {
-            return;
-          }
-          setItem(latest);
-          setIsExpanded(false);
-          setIsVisible(true);
+          tryReveal(latest);
         }, delayMs);
       }
     );
@@ -177,6 +233,10 @@ function LatestUpdatePopup({ delayMs = 3200 }) {
       if (revealTimer !== null) {
         window.clearTimeout(revealTimer);
       }
+      if (bannerObserver) {
+        bannerObserver.disconnect();
+        bannerObserver = null;
+      }
     };
   }, [delayMs]);
 
@@ -185,7 +245,6 @@ function LatestUpdatePopup({ delayMs = 3200 }) {
       setDismissedUpdateKey(item.uniqueKey);
     }
     setIsVisible(false);
-    setIsExpanded(false);
   }, [item]);
 
   useEffect(() => {
@@ -204,7 +263,6 @@ function LatestUpdatePopup({ delayMs = 3200 }) {
     const targetId = item.targetId;
     setDismissedUpdateKey(item.uniqueKey);
     setIsVisible(false);
-    setIsExpanded(false);
 
     const scrollToTarget = () => {
       const target = document.getElementById(targetId);
@@ -262,10 +320,7 @@ function LatestUpdatePopup({ delayMs = 3200 }) {
   const resolvedOrientation = item.image
     ? item.image.orientation || loadedOrientations[item.image.url] || null
     : null;
-  const ctaLabel = isAnnouncement
-    ? TEXT.viewAllAnnouncements
-    : TEXT.viewAllPhotos;
-  const showCompact = isMobile && !isExpanded;
+  const ctaLabel = TEXT.viewMore;
   const compactCue = isAnnouncement
     ? !item.content && item.image
       ? TEXT.tapToViewFlyer
@@ -275,7 +330,7 @@ function LatestUpdatePopup({ delayMs = 3200 }) {
   return (
     <aside
       className={`latest-update-card ${
-        isMobile ? (isExpanded ? "is-mobile is-expanded" : "is-mobile is-compact") : "is-desktop"
+        isMobile ? "is-mobile is-compact" : "is-desktop"
       }`}
       role="region"
       aria-label={TEXT.regionAriaLabel}
@@ -289,16 +344,6 @@ function LatestUpdatePopup({ delayMs = 3200 }) {
           ) : null}
         </div>
         <div className="latest-update-header-actions">
-          {isMobile && isExpanded ? (
-            <button
-              type="button"
-              className="latest-update-minimize"
-              onClick={() => setIsExpanded(false)}
-              aria-label={TEXT.minimizeAria}
-            >
-              {TEXT.minimizeLabel}
-            </button>
-          ) : null}
           <button
             type="button"
             className="latest-update-close"
@@ -310,13 +355,11 @@ function LatestUpdatePopup({ delayMs = 3200 }) {
         </div>
       </div>
 
-      {showCompact ? (
+      {isMobile ? (
         <button
           type="button"
           className="latest-update-compact-trigger"
-          onClick={() => setIsExpanded(true)}
-          aria-expanded={false}
-          aria-label={TEXT.expandAria}
+          onClick={handleViewAll}
         >
           {item.image ? (
             <img

@@ -29,11 +29,6 @@
   transform-origin: bottom center;
 }
 
-.latest-update-card.is-mobile.is-expanded {
-  max-height: 60vh;
-  animation: latestUpdateExpand 0.22s cubic-bezier(0.22, 1, 0.36, 1);
-}
-
 @keyframes latestUpdateSlideIn {
   from {
     opacity: 0;
@@ -42,17 +37,6 @@
   to {
     opacity: 1;
     transform: translateY(0);
-  }
-}
-
-@keyframes latestUpdateExpand {
-  from {
-    opacity: 0.92;
-    transform: translateY(10px) scaleY(0.96);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0) scaleY(1);
   }
 }
 
@@ -101,7 +85,6 @@
   flex-shrink: 0;
 }
 
-.latest-update-minimize,
 .latest-update-close {
   appearance: none;
   border: 1px solid rgba(236, 194, 77, 0.35);
@@ -111,18 +94,6 @@
   touch-action: manipulation;
   transition: background-color 0.16s ease, border-color 0.16s ease,
     color 0.16s ease;
-}
-
-.latest-update-minimize {
-  padding: 0.22rem 0.55rem;
-  border-radius: 6px;
-  font-family: inherit;
-  font-size: 0.72rem;
-  font-weight: 600;
-  line-height: 1.2;
-}
-
-.latest-update-close {
   width: 28px;
   height: 28px;
   border-radius: 50%;
@@ -133,14 +104,12 @@
   line-height: 1;
 }
 
-.latest-update-minimize:hover,
 .latest-update-close:hover {
   background-color: rgba(236, 194, 77, 0.22);
   border-color: var(--color-gold-heading, #ecc24d);
   color: var(--color-gold-heading, #ecc24d);
 }
 
-.latest-update-minimize:focus-visible,
 .latest-update-close:focus-visible,
 .latest-update-compact-trigger:focus-visible,
 .latest-update-cta:focus-visible {
@@ -256,10 +225,6 @@
   justify-content: center;
 }
 
-.latest-update-card.is-mobile .latest-update-media.is-contained {
-  height: 220px;
-}
-
 .latest-update-media-backdrop {
   position: absolute;
   inset: 0;
@@ -356,12 +321,10 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .latest-update-card,
-  .latest-update-card.is-mobile.is-expanded {
+  .latest-update-card {
     animation: none;
   }
 
-  .latest-update-minimize,
   .latest-update-close,
   .latest-update-compact-trigger,
   .latest-update-cta {

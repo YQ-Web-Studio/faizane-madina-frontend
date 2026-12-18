@@ -9,6 +9,7 @@ import "./App.css";
 // Lazy Load "Below the Fold" content to save bandwidth (FCP)
 const Services = lazy(() => import("./components/Services"));
 const Announcements = lazy(() => import("./components/Announcements"));
+const WhatsApp = lazy(() => import("./components/WhatsApp"));
 const Donate = lazy(() => import("./components/Donate"));
 const Gallery = lazy(() => import("./components/Gallery"));
 const Footer = lazy(() => import("./components/Footer"));
@@ -61,6 +62,10 @@ function App() {
           {/* Announcements positioned directly before Services per FMMS-1 */}
           <section id="announcements" className="section">
             <Announcements />
+          </section>
+
+          <section id="whatsapp" className="section whatsapp-section-band">
+            <WhatsApp />
           </section>
 
           <section id="services" className="section">

@@ -13,9 +13,8 @@ import Captions from "yet-another-react-lightbox/plugins/captions";
 import "yet-another-react-lightbox/styles.css";
 import "yet-another-react-lightbox/plugins/captions.css";
 import AnnouncementImageGrid from "./AnnouncementImageGrid";
+import { fetchAnnouncements } from "../services/strapiContent";
 import "./Announcements.css";
-
-const API_URL = import.meta.env.VITE_STRAPI_API_URL || "http://localhost:1337";
 
 const convertBlocksToMarkdown = (blocks) => {
   if (!Array.isArray(blocks)) return "";
@@ -230,23 +229,15 @@ function Announcements() {
   }, []);
 
   useEffect(() => {
-    async function fetchAnnouncements() {
-      try {
-        const url =
-          `${API_URL}/api/announcements` +
-          `?sort=publishedAt:desc` +
-          `&populate=*` +
-          `&pagination[pageSize]=100`;
-
-        const res = await fetch(url);
-        if (!res.ok) throw new Error("Failed to fetch announcements.");
-        const data = await res.json();
-        setAllAnnouncements(data.data ?? []);
-      } catch (err) {
-        console.error("Failed to fetch announcements:", err);
+    let cancelled = false;
+    fetchAnnouncements().then((items) => {
+      if (!cancelled) {
+        setAllAnnouncements(items);
       }
-    }
-    fetchAnnouncements();
+    });
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   const selectedAnnouncement = useMemo(() => {

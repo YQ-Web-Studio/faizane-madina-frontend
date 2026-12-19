@@ -4,11 +4,8 @@ import Lightbox from "yet-another-react-lightbox";
 import Captions from "yet-another-react-lightbox/plugins/captions";
 import "yet-another-react-lightbox/styles.css";
 import "yet-another-react-lightbox/plugins/captions.css";
+import { fetchGalleryImages } from "../services/strapiContent";
 import "./Gallery.css";
-
-// NOTE: We don't use this API_URL to build image sources,
-// as Cloudinary returns absolute URLs. We keep it only for API calls.
-const API_URL = import.meta.env.VITE_STRAPI_API_URL || "https://localhost:1337";
 
 const MAX_VISIBLE = 8;
 
@@ -133,29 +130,22 @@ function Gallery() {
 
   // Fetch gallery images (with full media fields including caption)
   useEffect(() => {
-    async function fetchGalleryImages() {
-      try {
-        setLoading(true);
-        // Use populate[images][populate]=* to get caption and all format fields
-        const response = await fetch(
-          `${API_URL}/api/gallery?populate[images][populate]=*`
-        );
-        if (!response.ok) throw new Error("Failed to fetch gallery images.");
-
-        const apiData = await response.json();
-
-        // Handles both Strapi v4 (attributes) and v5 (flat) responses
-        const images =
-          apiData.data?.images || apiData.data?.attributes?.images;
-        setGalleryImages(images?.data || images || []);
-      } catch (error) {
-        console.error(error);
-        setGalleryImages([]);
-      } finally {
-        setLoading(false);
-      }
-    }
-    fetchGalleryImages();
+    let cancelled = false;
+    setLoading(true);
+    fetchGalleryImages()
+      .then((images) => {
+        if (!cancelled) {
+          setGalleryImages(images);
+        }
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setLoading(false);
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   // Build slides for lightbox (full-size URL + caption)
@@ -180,7 +170,6 @@ function Gallery() {
 
   return (
     <div
-      id="gallery"
       className={`gallery-section ${isVisible ? "is-visible" : ""}`}
       ref={sectionRef}
     >

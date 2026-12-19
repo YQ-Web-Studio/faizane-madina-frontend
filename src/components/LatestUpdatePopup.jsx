@@ -22,7 +22,7 @@ const TEXT = {
   defaultGalleryAlt: "Community gallery photo",
   defaultAnnouncementAlt: "Announcement image",
   tapToRead: "Tap to read full post →",
-  tapToViewFlyer: "Tap to view flyer →",
+  tapToViewPost: "Tap to view post →",
   tapToViewPhoto: "Tap to view photo →",
   viewMore: "View More",
   closeAria: "Dismiss latest update",
@@ -323,7 +323,7 @@ function LatestUpdatePopup({ delayMs = 3200 }) {
   const ctaLabel = TEXT.viewMore;
   const compactCue = isAnnouncement
     ? !item.content && item.image
-      ? TEXT.tapToViewFlyer
+      ? TEXT.tapToViewPost
       : TEXT.tapToRead
     : TEXT.tapToViewPhoto;
 
@@ -336,59 +336,85 @@ function LatestUpdatePopup({ delayMs = 3200 }) {
       aria-label={TEXT.regionAriaLabel}
       aria-live="polite"
     >
-      <div className="latest-update-header">
-        <div className="latest-update-meta">
-          <span className="latest-update-badge">{badgeText}</span>
-          {formattedDate ? (
-            <span className="latest-update-date">{formattedDate}</span>
-          ) : null}
-        </div>
-        <div className="latest-update-header-actions">
+      {isMobile ? (
+        <div className="latest-update-compact-row">
           <button
             type="button"
-            className="latest-update-close"
+            className="latest-update-compact-trigger"
+            onClick={handleViewAll}
+          >
+            {item.image ? (
+              <img
+                src={item.image.url}
+                alt={imageAlt}
+                width={56}
+                height={56}
+                className="latest-update-compact-thumb"
+                onLoad={handleImageLoad}
+              />
+            ) : null}
+            <span className="latest-update-compact-copy">
+              <span className="latest-update-compact-meta">
+                <span className="latest-update-dot" aria-hidden="true" />
+                <span className="latest-update-badge">{badgeText}</span>
+                {formattedDate ? (
+                  <>
+                    <span className="latest-update-sep" aria-hidden="true">
+                      &middot;
+                    </span>
+                    <span className="latest-update-date">{formattedDate}</span>
+                  </>
+                ) : null}
+              </span>
+              <span
+                className={`latest-update-compact-title ${
+                  isAnnouncement && item.excerpt ? "is-single-line" : "is-two-lines"
+                }`}
+              >
+                {titleText}
+              </span>
+              {isAnnouncement && item.excerpt ? (
+                <span className="latest-update-compact-excerpt">
+                  {item.excerpt}
+                </span>
+              ) : null}
+              <span className="latest-update-compact-cue">{compactCue}</span>
+            </span>
+          </button>
+          <button
+            type="button"
+            className="latest-update-close is-mobile-close"
             onClick={handleDismiss}
             aria-label={TEXT.closeAria}
           >
             &times;
           </button>
         </div>
-      </div>
-
-      {isMobile ? (
-        <button
-          type="button"
-          className="latest-update-compact-trigger"
-          onClick={handleViewAll}
-        >
-          {item.image ? (
-            <img
-              src={item.image.url}
-              alt={imageAlt}
-              width={64}
-              height={64}
-              className="latest-update-compact-thumb"
-              onLoad={handleImageLoad}
-            />
-          ) : null}
-          <span className="latest-update-compact-copy">
-            <span
-              className={`latest-update-compact-title ${
-                isAnnouncement && item.excerpt ? "is-single-line" : "is-two-lines"
-              }`}
-            >
-              {titleText}
-            </span>
-            {isAnnouncement && item.excerpt ? (
-              <span className="latest-update-compact-excerpt">
-                {item.excerpt}
-              </span>
-            ) : null}
-            <span className="latest-update-compact-cue">{compactCue}</span>
-          </span>
-        </button>
       ) : (
         <>
+          <div className="latest-update-header">
+            <div className="latest-update-meta">
+              <span className="latest-update-dot" aria-hidden="true" />
+              <span className="latest-update-badge">{badgeText}</span>
+              {formattedDate ? (
+                <>
+                  <span className="latest-update-sep" aria-hidden="true">
+                    &middot;
+                  </span>
+                  <span className="latest-update-date">{formattedDate}</span>
+                </>
+              ) : null}
+            </div>
+            <button
+              type="button"
+              className="latest-update-close"
+              onClick={handleDismiss}
+              aria-label={TEXT.closeAria}
+            >
+              &times;
+            </button>
+          </div>
+
           <div className="latest-update-body">
             {item.image ? (
               <LatestUpdateMedia
@@ -424,6 +450,9 @@ function LatestUpdatePopup({ delayMs = 3200 }) {
               onClick={handleViewAll}
             >
               {ctaLabel}
+              <span aria-hidden="true" className="latest-update-cta-arrow">
+                &rarr;
+              </span>
             </button>
           </div>
         </>

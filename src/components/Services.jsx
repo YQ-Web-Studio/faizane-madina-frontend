@@ -123,24 +123,6 @@ function Services() {
     };
   }, [loading]);
 
-  if (loading) {
-    return (
-      <div
-        id="services"
-        className="services-section"
-        style={{ minHeight: "600px" }}
-      >
-        <div className="services-header-wrapper">
-          <h2
-            style={{ color: "white", textAlign: "center", paddingTop: "5rem" }}
-          >
-            {TEXT.loading}
-          </h2>
-        </div>
-      </div>
-    );
-  }
-
   const serviceOrder = [
     "Daily Prayers",
     "Jummah",
@@ -150,96 +132,110 @@ function Services() {
   ];
 
   return (
-    <div id="services" className="services-section">
-      <div
-        className={`services-hero-container ${
-          isHeroVisible ? "is-visible" : ""
-        }`}
-        ref={heroRef}
-      >
-        <h2>{TEXT.title}</h2>
-        <img
-          src={servicesImage}
-          alt={TEXT.imageAlt}
-          className="services-image"
-        />
-        <div className="services-slider-container">
-          <Swiper
-            modules={[Autoplay, Pagination, Navigation]}
-            loop={true}
-            autoplay={{
-              delay: 9000,
-              disableOnInteraction: false,
-              pauseOnMouseEnter: true,
-            }}
-            pagination={{
-              clickable: true,
-              dynamicBullets: true,
-            }}
-            navigation={true}
-            className="services-swiper"
-          >
-            {serviceDetails
-              .sort(
-                (a, b) =>
-                  serviceOrder.indexOf(a.title) - serviceOrder.indexOf(b.title)
-              )
-              .map((service) => (
-                <SwiperSlide key={service.id}>
-                  <div className="service-item">
-                    <span className="service-icon">
-                      {getIconForService(service.title)}
-                    </span>
-                    <div className="service-text">
-                      <h3>{service.title}</h3>
-                      <p>{service.description}</p>
-                    </div>
-                  </div>
-                </SwiperSlide>
-              ))}
-          </Swiper>
-        </div>
+    <div className="services-section">
+      <div className="services-bg-layer" aria-hidden="true">
+        <img src={servicesImage} alt="" className="services-bg-image" />
+        <div className="services-bg-scrim" />
       </div>
 
-      <div
-        className={`calendar-wrapper ${isCalendarVisible ? "is-visible" : ""}`}
-        ref={calendarAnimRef}
-      >
-        <div className="weekly-events-header">
-          <h2>{TEXT.weeklyTitle}</h2>
-        </div>
-
-        <div
-          ref={(node) => {
-            calendarScrollRef.current = node;
-          }}
-          className={`weekly-calendar ${
-            isScrolledToEnd ? "scrolled-to-end" : ""
-          }`}
-        >
-          {daysOfWeek.map((day) => (
-            <div key={day} className="calendar-day">
-              <h3>{day}</h3>
-              <div className="events-list">
-                {weeklyEvents
-                  .filter((event) => event.day === day)
-                  .sort(
-                    (a, b) => getSortableTime(a.time) - getSortableTime(b.time)
-                  )
-                  .map((event) => (
-                    <div
-                      key={event.id}
-                      className="event-card"
-                      data-category={event.category}
-                    >
-                      <h4>{event.title}</h4>
-                      <p>{event.time}</p>
-                    </div>
-                  ))}
+      <div className="services-content-flow">
+        {loading ? (
+          <div className="services-loading-state">
+            <h2>{TEXT.loading}</h2>
+          </div>
+        ) : (
+          <>
+            <div
+              className={`services-hero-container ${
+                isHeroVisible ? "is-visible" : ""
+              }`}
+              ref={heroRef}
+            >
+              <h2>{TEXT.title}</h2>
+              <div className="services-slider-container">
+                <Swiper
+                  modules={[Autoplay, Pagination, Navigation]}
+                  loop={serviceDetails.length > 1}
+                  autoplay={{
+                    delay: 9000,
+                    disableOnInteraction: false,
+                    pauseOnMouseEnter: true,
+                  }}
+                  pagination={{
+                    clickable: true,
+                    dynamicBullets: true,
+                  }}
+                  navigation={true}
+                  className="services-swiper"
+                >
+                  {[...serviceDetails]
+                    .sort(
+                      (a, b) =>
+                        serviceOrder.indexOf(a.title) -
+                        serviceOrder.indexOf(b.title)
+                    )
+                    .map((service) => (
+                      <SwiperSlide key={service.id}>
+                        <div className="service-item">
+                          <span className="service-icon">
+                            {getIconForService(service.title)}
+                          </span>
+                          <div className="service-text">
+                            <h3>{service.title}</h3>
+                            <p>{service.description}</p>
+                          </div>
+                        </div>
+                      </SwiperSlide>
+                    ))}
+                </Swiper>
               </div>
             </div>
-          ))}
-        </div>
+
+            <div
+              className={`calendar-wrapper ${
+                isCalendarVisible ? "is-visible" : ""
+              }`}
+              ref={calendarAnimRef}
+            >
+              <div className="weekly-events-header">
+                <h2>{TEXT.weeklyTitle}</h2>
+              </div>
+
+              <div
+                ref={(node) => {
+                  calendarScrollRef.current = node;
+                }}
+                className={`weekly-calendar ${
+                  isScrolledToEnd ? "scrolled-to-end" : ""
+                }`}
+              >
+                {daysOfWeek.map((day) => (
+                  <div key={day} className="calendar-day">
+                    <h3>{day}</h3>
+                    <div className="events-list">
+                      {weeklyEvents
+                        .filter((event) => event.day === day)
+                        .sort(
+                          (a, b) =>
+                            getSortableTime(a.time) - getSortableTime(b.time)
+                        )
+                        .map((event) => (
+                          <div
+                            key={event.id}
+                            className="event-card"
+                            data-category={event.category}
+                          >
+                            <h4>{event.title}</h4>
+                            <p>{event.time}</p>
+                          </div>
+                        ))}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </>
+        )}
       </div>
     </div>
   );
